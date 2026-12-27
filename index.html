@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Для тебя</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,sans-serif}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#w{position:fixed;inset:0;max-width:520px;margin:auto}
+h1{position:absolute;top:calc(18px + env(safe-area-inset-top));left:0;right:0;margin:0;text-align:center;color:#ddd;font-weight:300;font-size:19px}
+h1 i{color:#e0102f;font-style:normal;animation:k 1s steps(1) infinite}@keyframes k{50%{opacity:0}}
+</style></head><body>
+<div id="w"><canvas id="v" role="img" aria-label="Раскрывающаяся роза из символов"></canvas>
+<h1><span id="t"></span><i>|</i></h1></div>
+<script>
+const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();tg.disableVerticalSwipes&&tg.disableVerticalSwipes()}
+const WORD="ЛЮБЛЮ",TITLE="люблю тебя",END=10.6,CYCLE=17;
+const LAYERS=[[3,.34],[4,.47],[5,.62],[5,.77],[6,.93],[7,1.08]];
+const cv=document.getElementById('v'),x=cv.getContext('2d'),glow=document.createElement('canvas'),gx=glow.getContext('2d');
+const art=document.createElement('canvas'),ax=art.getContext('2d');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp=v=>Math.max(0,Math.min(1,v)),ease=v=>{v=clamp(v);return v*v*(3-2*v)};
+let W,H,D,cols,rows,cw=3.6,ch=5,z,cell,spin=0,drag=null,t0=null,parts=null;
+function size(){D=Math.min(2,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;
+for(const c of[cv,art]){c.width=W*D;c.height=H*D}
+glow.width=Math.ceil(W/9);glow.height=Math.ceil(H/9);
+cols=Math.ceil(W/cw);rows=Math.ceil(H/ch);z=new Float32Array(cols*rows);cell=new Int16Array(cols*rows);parts=null}
+const PAL=[];for(let i=0;i<64;i++){const g=Math.round(14+Math.pow(i/63,.95)*236);PAL.push(`rgb(${g},${g},${g})`)}
+for(let i=0;i<64;i++){const k=i/63;PAL.push(`rgb(${Math.round(70+185*k)},${Math.round(40*k*k)},${Math.round(14+44*k*k)})`)}
+function rose(bloom,yaw){
+z.fill(-1e9);cell.fill(-1);
+const R=Math.min(W*.4,H*.3),cx=W/2,cy=H*.5,el=1.12,ce=Math.cos(el),se=Math.sin(el),U=46,V=46;
+LAYERS.forEach(([k,len],l)=>{
+const o=ease(bloom*1.6-(5-l)*.12),tilt=(.04+l*.02)*(1-o)+(.2+l*.21)*o,L=len*(.82+.18*o);
+for(let i=0;i<k;i++){
+const phi=6.2832*i/k+l*2.4+yaw,prof=[];let r=.015+l*.022,y=-.3;
+for(let a=0;a<=U;a++){const u=a/U;
+const an=(.95-1.5*u)*(1-o)+(tilt*(.45+1.1*u)+Math.pow(u,5)*.55*(l/5))*o;
+r+=Math.sin(an)*L/U;y+=Math.cos(an)*L*.8/U;prof.push([r,y])}
+const half=Math.PI/k*1.45;
+let prev=null;
+for(let a=0;a<=U;a++){const u=a/U,row=[],wd=Math.pow(Math.max(0,Math.sin(Math.PI*(u*.8+.11))),.5);
+for(let b=0;b<=V;b++){const v=b/V*2-1,th=phi+v*half*wd,[pr,py]=prof[a];
+const rr=pr*(1+.07*v*v+(i%2?.025:0)),yy=py+.09*v*v*u-.07*Math.pow(u,8)*Math.cos(v*4.5)*o+i*.004;
+const X=rr*Math.cos(th),Z=rr*Math.sin(th);
+row.push([X,yy*ce-Z*se,Z*ce+yy*se])}
+if(prev)for(let b=0;b<V;b++){const P=prev[b],A=row[b],B=prev[b+1];
+const px=Math.floor((cx+A[0]*R)/cw),qy=Math.floor((cy-A[1]*R)/ch);
+if(px<0||qy<0||px>=cols||qy>=rows)continue;const q=qy*cols+px;if(A[2]<=z[q])continue;
+const e1=A[0]-P[0],e2=A[1]-P[1],e3=A[2]-P[2],f1=B[0]-P[0],f2=B[1]-P[1],f3=B[2]-P[2];
+let nx=e2*f3-e3*f2,ny=e3*f1-e1*f3,nz=e1*f2-e2*f1;const n=Math.hypot(nx,ny,nz)||1;nx/=n;ny/=n;nz/=n;
+if(nz<0){nx=-nx;ny=-ny;nz=-nz}
+const dif=Math.max(0,-.5*nx+.6*ny+.62*nz);
+const rim=Math.max(Math.pow(u,14),Math.pow(Math.abs(b/V*2-1),18)*u);
+const s=clamp(.02+.5*dif*dif*(.15+.85*u)+rim*(.22+.34*dif));
+z[q]=A[2];const red=l<2||(u>.93&&(i+l)%3===0);cell[q]=Math.round(s*63)+(red?64:0)}
+prev=row}}})}
+function paint(){
+ax.setTransform(D,0,0,D,0,0);ax.clearRect(0,0,W,H);ax.font='bold 6px ui-monospace,Menlo,monospace';ax.textBaseline='top';
+for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const q=j*cols+i;let c=cell[q];if(c<0)continue;
+for(const n of[q-1,q+1,q-cols,q+cols])if(cell[n]>=0&&z[n]-z[q]>.035){c=(c&64)+Math.round((c&63)*.45);break}
+ax.fillStyle=PAL[c];ax.globalAlpha=.6;ax.fillRect(i*cw,j*ch,cw,ch);ax.globalAlpha=1;
+ax.fillStyle=PAL[(c&64)+Math.min(63,(c&63)+(c&64?18:11))];
+ax.fillText(WORD[(i+j*3)%WORD.length],i*cw,j*ch)}}
+const dust=Array.from({length:14},()=>[Math.random(),Math.random(),Math.random()]);
+function back(tm){x.font='11px ui-monospace,Menlo,monospace';x.textAlign='center';
+for(let j=0;j*14<H+14;j++)for(let i=0;i*10<W+10;i++){
+const w=Math.sin(i*.33+tm*.7)+Math.sin(j*.27-tm*.5)+Math.sin((i+j)*.19+tm*.35),k=(w+3)/6,h=(i*73+j*151)%97;
+x.fillStyle=h===0?'rgba(224,16,47,.6)':'rgba(255,255,255,'+(.06+.17*k*k).toFixed(3)+')';
+x.fillText(' ..::-=+*'[Math.floor(k*8.9)]||'.',i*10+5,j*14+10)}
+x.textAlign='start'}
+function frame(now){
+if(!W)size();t0??=now;const t=still?6:(now-t0)/1000%CYCLE;
+x.setTransform(D,0,0,D,0,0);
+const g=x.createRadialGradient(W/2,H*.5,0,W/2,H*.5,H*.6);g.addColorStop(0,'#1c1c1c');g.addColorStop(1,'#000');
+x.fillStyle=g;x.fillRect(0,0,W,H);
+back(still?0:now/1000);
+x.fillStyle='#ff1f3d';x.textBaseline='top';x.textAlign='center';
+for(const[a,b,s]of dust){const tm=now/1000,f=4+s*2;x.font='bold '+f+'px ui-monospace,Menlo,monospace';
+const X=(a*W+Math.sin(tm*.8+a*9)*14+W)%W,Y=(b*(H+40)+tm*(10+s*14))%(H+40)-30;
+x.globalAlpha=.7+s*.3;[' ** ** ','*******',' ***** ','  ***  ','   *   '].forEach((row,n)=>x.fillText(row,X,Y+n*f*.8))}
+x.textBaseline='alphabetic';x.textAlign='start';
+x.globalAlpha=1;
+const d=t-END;
+const slow=clamp((t-8.6)/2)*2,yaw=(Math.min(t,8.6)+slow-slow*slow/4)*.45+spin;
+if(d<1.4){if(d<0){parts=null;rose(ease((t-.7)/4.3),yaw);paint()}
+else if(!parts){rose(1,yaw);paint()}
+const a=ease(t/1.6)*(1-ease(d/1.4));
+x.globalAlpha=a;x.drawImage(art,0,0,W,H);
+gx.clearRect(0,0,glow.width,glow.height);gx.drawImage(art,0,0,glow.width,glow.height);
+x.globalCompositeOperation='lighter';x.globalAlpha=.25*a;x.drawImage(glow,0,0,W,H);
+x.globalCompositeOperation='source-over'}
+if(d>=0){if(!parts){parts=[];for(let q=0;q<cell.length;q++)if(cell[q]>=0)parts.push([q%cols*cw,Math.floor(q/cols)*ch,cell[q],Math.random()*6.3,Math.random()])}
+x.font='bold 6px ui-monospace,Menlo,monospace';x.textBaseline='top';
+for(const[px,py,c,ph,s]of parts){const k=clamp((d-.2-px/W*1.3-s*1.2)/3.4),m=k*k;
+const al=ease(d/.9)*(1-ease(k));if(al<.01)continue;x.globalAlpha=al;x.fillStyle=PAL[c];
+const X=px+m*(40+90*s)+Math.sin(ph+k*5)*14*m,Y=py-m*(30+120*s*s)+Math.sin(ph*2+k*4)*12*m;
+if(k<.25){x.globalAlpha=al*(1-k*4);x.fillRect(X,Y,cw,ch);x.globalAlpha=al}
+x.fillText(WORD[(c+(s*9|0))%WORD.length],X,Y)}
+x.textBaseline='alphabetic'}
+x.globalAlpha=.6;x.fillStyle='#e0102f';
+x.globalAlpha=1;
+document.getElementById('t').textContent=TITLE.slice(0,still?99:Math.floor(t*9));
+if(!still)requestAnimationFrame(frame)}
+cv.onpointerdown=e=>{drag=e.clientX;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(drag!==null){spin+=(e.clientX-drag)*.015;drag=e.clientX}};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+addEventListener('resize',()=>{size();if(still)requestAnimationFrame(frame)});
+size();requestAnimationFrame(frame);
+</script></body></html>
